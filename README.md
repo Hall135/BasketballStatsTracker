@@ -283,7 +283,7 @@ Player deletion, team deletion, game deletion, and replacement imports cannot be
 When changing pre-cached files, increment the cache version in `service-worker.js`:
 
 ```js
-const CACHE_NAME = CACHE_PREFIX + 'v13';
+const CACHE_NAME = CACHE_PREFIX + 'v11';
 ```
 
 Publish all changed files together, including the current service worker. Refresh while connected to install the update. The app reloads when a newly installed worker takes control. If an older version remains visible, close and reopen the app or reload again while connected.
