@@ -38,6 +38,21 @@ The application uses:
 - Add individual players or a saved team's players to an existing game without duplicating player IDs.
 - Snapshot team names and player information in each game so later saved-roster changes do not rewrite game history.
 
+### Player Statistics
+
+Open **Player Statistics** in the sidebar and select a player. **Back To Games** or selecting a saved game returns to scoring.
+
+- **Overall Averages:** Games Played, points/rebounds/assists per game, FG%, and 3P% highlights.
+- **Team Averages:** Every box-score column in the existing order, plus GP, grouped by the teams recorded in that player's games. An overall-average row includes every appearance.
+- **Export Player CSV:** Downloads the selected player's game history, team averages, and overall averages in a single CSV. A Section column identifies each row type; Player, Number, Game, Date, Team, and GP precede the standard box-score columns. Game rows keep the original snapshot names/numbers; average rows identify the selected player. Percentages and averages match the view, including blank zero-attempt percentages and dashes for counting averages when GP is zero. GP is 1 for each game row. The export also works for History Only players and players with no games.
+- **Game History:** Each game's name, date, team, and the player's original box-score row, newest game date first.
+- A roster appearance always counts as a game played, including a row with all-zero statistics. Every counting statistic is divided by appearances and rounded to one decimal place.
+- Shooting percentages use combined makes/attempts and remain blank for zero attempts. They are not averages of individual game percentages.
+- Current team memberships without appearances show GP 0 and dashes for counting averages. Historical teams remain visible even after membership changes or saved-team deletion. Historical team names come from game snapshots; grouping uses team IDs, with a name fallback for older records. Games without a team appear under **No Team**.
+- Players deleted from the saved roster remain selectable as **History Only** if they appear in games. Players are matched by ID, so recreating a name with a new ID does not combine histories. Roster JSON imports retaining an ID retain its historical identity.
+- Editing/deleting games and correcting statistics updates the report automatically. Reports are calculated on demand and add no new database records.
+- Full tables scroll horizontally on phones. App headings use Title Case; entered names remain unchanged.
+
 ### Play tracking
 
 - Tap a player jersey to reveal statistic buttons.
@@ -99,13 +114,15 @@ Basketball Tracker App/
 │   ├── app.js
 │   ├── dataTransfer.js
 │   ├── gameManager.js
+│   ├── playerStatistics.js
 │   ├── playerManager.js
 │   ├── rosterTransfer.js
 │   ├── stats.js
 │   └── storage.js
 └── tests/
     ├── run-tests.cjs
-    └── roster-games-tests.cjs
+    ├── roster-games-tests.cjs
+    └── player-statistics-tests.cjs
 ```
 
 The project folder remains **Basketball Tracker App**. No package installation or build configuration is needed. The deferred JavaScript files share browser globals.
@@ -162,6 +179,7 @@ All assets used by the app are included in this folder. `index.html` loads:
 ./js/dataTransfer.js
 ./js/gameManager.js
 ./js/rosterTransfer.js
+./js/playerStatistics.js
 ./js/app.js
 ```
 
@@ -265,7 +283,7 @@ Player deletion, team deletion, game deletion, and replacement imports cannot be
 When changing pre-cached files, increment the cache version in `service-worker.js`:
 
 ```js
-const CACHE_NAME = CACHE_PREFIX + 'v10';
+const CACHE_NAME = CACHE_PREFIX + 'v13';
 ```
 
 Publish all changed files together, including the current service worker. Refresh while connected to install the update. The app reloads when a newly installed worker takes control. If an older version remains visible, close and reopen the app or reload again while connected.
@@ -294,7 +312,7 @@ For browser verification, check player creation/editing, canceling edits/deletio
 
 ### `index.html`
 
-Defines the scoring workspace and dialogs for games, players, teams, statistic corrections, deletion confirmations, and JSON/CSV roster transfer. Loads the stylesheet and seven scripts using relative paths. Scripts execute in the order listed above.
+Defines the scoring workspace and dialogs for games, players, teams, statistic corrections, deletion confirmations, and JSON/CSV roster transfer. Loads the stylesheet and eight scripts using relative paths. Scripts execute in the order listed above.
 
 ### `manifest.json`
 
@@ -366,6 +384,15 @@ These are deferred browser scripts. `stats.js`, `storage.js`, `playerManager.js`
 - `readCsv(text)` — Checks the three-column header and validates every row before any changes are saved.
 - `appendCsv(data, rows, newId)` — Matches existing teams/players, creates missing records, and appends only new memberships. Returns added-record counts.
 
+### `js/playerStatistics.js`
+
+Exposes `CourtPlayerStatistics` with pure, read-only report helpers:
+
+- `listPlayers(data)` — Lists reusable players plus IDs found only in historical games, using the latest snapshot for historical-only names.
+- `summarize(appearances)` — Sums raw counters, counts every appearance, and calculates per-game averages and weighted shooting percentages.
+- `exportCsv(data, playerId, columns)` — Generates a uniformly structured player CSV with game history, team averages, and overall averages using the shared box-score column order.
+- `getReport(data, playerId)` — Builds newest-first game history, overall results, and team groups including current teams without games.
+
 ### `js/storage.js`
 
 - `connect()` — Opens the IndexedDB database, creates the object store during upgrade, and handles blocked upgrades/version changes.
@@ -396,6 +423,7 @@ Functions and helpers:
 - `teamStats(game)` — Sums raw counters across game players.
 - `render()` — Draws the game list, active game, team summary, chosen view, and last action.
 - `trackMarkup(game)` — Creates player cards and the selected player's stat controls.
+- `renderPlayerStatistics()` — Renders the player selector, overall highlights, team-average table, and historical box scores.
 - `tableMarkup(game)` — Creates the box score and team total. Its nested `row()` helper formats each table row.
 - `teamOptions()` — Builds saved-team selector options.
 - `resetPlayerForm(player)` — Switches between adding and editing a saved player; populates team-assignment checkboxes in both modes.
@@ -432,3 +460,13 @@ Additional isolated regression fixtures for game editing/deletion, roster JSON i
 ## Source Style
 
 The app favors named functions, plain records and arrays, explicit validation, and direct DOM event handlers. It uses no framework, plugin system, dynamic code execution, or build tooling in the application. Small files separate scoring, player/team changes, data transfer, database access, and UI coordination. The save queue and IndexedDB transactions protect rapid stat taps and complete-data replacement.
+
+### Source Formatting
+
+Application HTML, CSS, JavaScript, JSON, and test source use four spaces for indentation, spaces rather than literal tabs, consistent quotes/spacing, and wrapped long expressions. Formatting is development-only; the app still has no build step or runtime dependencies.
+
+### `tests/player-statistics-tests.cjs`
+
+Checks zero-stat roster inclusion, weighted percentages, empty histories, historical/current team grouping, history-only players, distinct IDs, newest-first ordering, and read-only calculations. Included in the main test runner.
+
+HTML formatting is configured in `.prettierrc.json` with `bracketSameLine: true` and `htmlWhitespaceSensitivity: "ignore"`, keeping opening and closing tag brackets on the preceding line instead of separate `>` lines. The same configuration preserves the four-space source style.
